@@ -98,7 +98,7 @@ public static partial class ToolCatalog
             VersionPattern = FfprobeVersion(),
             // BtbN keeps one "latest" release; its asset names hold the newest release branch (n9.0).
             Upstream = UpstreamKind.Page,
-            UpstreamSources = ["https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest"],
+            UpstreamSources = ["https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/tags/latest"],
             UpstreamPattern = BtbNBranch(),
             ReleaseNotes = "https://ffmpeg.org/download.html#releases"
         },
