@@ -1,0 +1,71 @@
+@* TheDiscDB on the Integrations tab: on or off, the site's address, Test and Save. *@
+@using Ripparr.Disc.TheDiscDb
+@inject LiveSettings Settings
+@inject DiscDbClient DiscDb
+@inject Toasts Toasts
+
+<div class="border rounded p-4 h-100">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <i class="bi bi-database-check text-primary"></i>
+        <h5 class="mb-0">TheDiscDB</h5>
+        @if (_test is { } test)
+        {
+            <span class="badge @(test.Ok ? "text-bg-success" : "text-bg-danger")">
+                <i class="bi @(test.Ok ? "bi-check-circle" : "bi-x-circle") me-1"></i>@(test.Ok ? "Connected" : "Not connected")
+            </span>
+        }
+        <span class="badge text-bg-secondary ms-auto">@(Settings.Saved(LiveSettings.DiscDbKey) ? "Saved here" : "Default")</span>
+    </div>
+
+    <Switch Id="discdb-enabled" Label="Look up each disc on TheDiscDB" @bind-Value="_options.Enabled"
+            Help="When a disc's page opens, Ripparr works out its disc hash from the sizes of its stream files and asks TheDiscDB what each title is. The extras it names get their type and name on the Extras card and are ticked; its main feature is picked. Only the hash is sent. Answers are kept in /config/thediscdb for 30 days (1 day for a disc it does not know)."/>
+
+    <div class="mb-3">
+        <label class="form-label" for="discdb-url">Site</label>
+        <input id="discdb-url" class="form-control" placeholder="@DiscDbOptions.DefaultSite" @bind="_options.Url" disabled="@(!_options.Enabled)"/>
+        <small class="form-text text-muted">Its free GraphQL API (no key) is at /graphql. TheDiscDB is made by its contributors: a disc it does not know can be added at thediscdb.com/contribute.</small>
+    </div>
+
+    @if (_test is { } result)
+    {
+        <div class="small mb-3 @(result.Ok ? "text-success" : "text-danger")">@result.Message</div>
+    }
+
+    <div class="d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-outline-primary btn-sm" disabled="@(_busy || !_options.Enabled)" @onclick="Test">
+            @if (_busy)
+            {
+                <span class="spinner-border spinner-border-sm me-1"></span>
+            }
+            <i class="bi bi-plug me-1"></i>Test
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" @onclick="Save"><i class="bi bi-check-lg me-1"></i>Save</button>
+    </div>
+</div>
+
+@code {
+    private DiscDbOptions _options = new();
+    private (bool Ok, string Message)? _test;
+    private bool _busy;
+
+    protected override void OnInitialized()
+    {
+        var current = Settings.DiscDb;
+        _options = new DiscDbOptions { Enabled = current.Enabled, Url = current.Url };
+    }
+
+    private async Task Test()
+    {
+        _busy = true;
+        _test = await DiscDb.TestAsync(Trimmed(), CancellationToken.None);
+        _busy = false;
+    }
+
+    private void Save()
+    {
+        Settings.Save(LiveSettings.DiscDbKey, Trimmed());
+        Toasts.Success(_options.Enabled ? "TheDiscDB saved: discs are looked up when their page opens." : "TheDiscDB switched off: nothing is sent.");
+    }
+
+    private DiscDbOptions Trimmed() => new() { Enabled = _options.Enabled, Url = string.IsNullOrWhiteSpace(_options.Url) ? DiscDbOptions.DefaultSite : _options.Url.Trim().TrimEnd('/') };
+}

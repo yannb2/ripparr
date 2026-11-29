@@ -1,4 +1,5 @@
 @* The disc's other playlists as extras: tick them, give each a type and a name, queue a job each. *@
+@using Ripparr.Disc.TheDiscDb
 @inject JobRunner Runner
 @inject NavigationManager Navigation
 
@@ -9,6 +10,12 @@
         <span class="fw-semibold">Extras</span>
         <span class="badge text-bg-secondary">@Candidates.Count()</span>
         <span class="small text-body-secondary ms-1">featurettes, trailers, deleted scenes… one job each, next to the @(Tv ? "series" : "film")</span>
+        @if (NamedCount > 0)
+        {
+            <span class="badge sv-discdb ms-1" title="TheDiscDB says what these playlists are: their type and name are filled in and the extras ticked. Change anything you like.">
+                <i class="bi bi-database-check"></i> @NamedCount named by TheDiscDB
+            </span>
+        }
     </button>
     @if (State.Open)
     {
@@ -59,6 +66,19 @@
                                 <td class="text-nowrap">@string.Join(" ", streams.Where(s => s.Kind == StreamKind.Video && !s.DolbyVisionEnhancementLayer).Take(1).Select(s => $"{StreamCoding.Resolution(s.Format)} {s.CodecName}"))</td>
                                 <td>
                                     @string.Join(", ", streams.Where(s => s.Kind == StreamKind.Audio).Select(s => Languages.Name(s.Language)).Distinct())
+                                    @if (Analysis.DiscDb is { Status: DiscDbStatus.Found } discDb)
+                                    {
+                                        @if (discDb.For(playlist.Name) is { } named)
+                                        {
+                                            <span class="badge sv-discdb ms-1" title="@($"TheDiscDB: {named.KindLabel} \"{named.ItemTitle}\"{(named.Description is { Length: > 0 } d && d != named.ItemTitle ? $" ({d})" : "")}")">
+                                                <i class="bi bi-database-check"></i> @named.KindLabel
+                                            </span>
+                                        }
+                                        else if (playlist.Piece == 0)
+                                        {
+                                            <span class="badge text-bg-light border ms-1" title="TheDiscDB lists this disc but does not say what this playlist is">not named</span>
+                                        }
+                                    }
                                     @if (playlist.PlayAll)
                                     {
                                         <span class="badge text-bg-warning ms-1" title="Its clips are other playlists one after the other: ripping it repeats them.">Play all</span>
@@ -252,6 +272,44 @@
         {
             State.ProfileId = Profiles.FirstOrDefault(p => p.Id == RipProfile.ExtrasId)?.Id ?? Profiles.FirstOrDefault()?.Id ?? "";
         }
+
+        ApplyDiscDb();
+    }
+
+    /// <summary>The extras TheDiscDB names among the playlists this card offers.</summary>
+    private int NamedCount => Analysis.DiscDb is { Status: DiscDbStatus.Found } discDb
+        ? Candidates.Count(p => discDb.For(p.Name) is { } t && DiscDbMatcher.TickAsExtra(t))
+        : 0;
+
+    /// <summary>
+    /// Once per TheDiscDB answer: each playlist it names gets its type and name, and real extras are
+    /// ticked (not menus, logos or warnings). A name already typed stays. The card opens when it named some.
+    /// </summary>
+    private void ApplyDiscDb()
+    {
+        if (Analysis.DiscDb is not { Status: DiscDbStatus.Found, Hash: { } hash } discDb || State.DiscDbApplied == hash)
+        {
+            return;
+        }
+
+        State.DiscDbApplied = hash;
+        var offered = Free.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var (playlist, title) in discDb.Placed)
+        {
+            if (title.IsMainMovie || !offered.Contains(playlist)
+                || (State.Rows.TryGetValue(playlist, out var typed) && typed.Name.Length > 0))
+            {
+                continue;
+            }
+
+            var row = typed ?? new ExtrasPickerState.Row();
+            row.Type = DiscDbMatcher.ExtraFolder(title);
+            row.Name = title.ItemTitle ?? "";
+            row.Selected = DiscDbMatcher.TickAsExtra(title);
+            State.Rows[playlist] = row;
+        }
+
+        State.Open |= NamedCount > 0;
     }
 
     /// <summary>Playlists that can be extras: not the film (or the episodes), not a menu or logo (under 10 s), not a fake that loops tiny clips. A reel's pieces show under it once split.</summary>

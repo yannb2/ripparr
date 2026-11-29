@@ -572,6 +572,9 @@
     /// <summary>What to look up first: the series name guessed from the disc's name.</summary>
     [Parameter] public string InitialSearch { get; set; } = "";
 
+    /// <summary>The series' TVDB ID from TheDiscDB: the lookup picks that series when Sonarr has it.</summary>
+    [Parameter] public int? DiscDbTvdb { get; set; }
+
     /// <summary>ffmpeg can cut a sample: Listen buttons on the episodes' audio tracks.</summary>
     [Parameter] public bool CanListen { get; set; }
 
@@ -986,8 +989,16 @@
 
         State.LookedUp = true;
         await Search();
+        var known = DiscDbTvdb is { } tvdb ? _matches.FirstOrDefault(m => m.SonarrId != null && m.TvdbId == tvdb) : null;
         var mine = _matches.Where(m => m.SonarrId != null && string.Equals(m.Title, _search.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
-        if (mine.Count == 1)
+        if (known != null)
+        {
+            var others = _matches.Where(m => m != known).ToList();
+            await Pick(known);
+            _picked = $"Picked {Naming.TitleAndYear(known.Title, known.Year)}, the series TheDiscDB lists this disc under: pick another below if it is wrong.";
+            _matches = others;
+        }
+        else if (mine.Count == 1)
         {
             var others = _matches.Where(m => m != mine[0]).ToList();
             await Pick(mine[0]);

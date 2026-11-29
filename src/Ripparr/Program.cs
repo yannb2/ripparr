@@ -42,6 +42,7 @@ builder.Services.AddSingleton<LiveSettings>();
 builder.Services.AddSingleton<Notifier>();
 builder.Services.AddScoped<Toasts>();
 builder.Services.AddSingleton<JobEvents>();
+builder.Services.AddSingleton<Ripparr.Disc.TheDiscDb.DiscDbClient>();
 builder.Services.AddSingleton<DiscAnalyzer>();
 builder.Services.AddSingleton<DiscDrafts>();
 builder.Services.AddSingleton<StreamProbe>();
