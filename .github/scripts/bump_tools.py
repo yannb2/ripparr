@@ -49,7 +49,7 @@ TOOLS = [
          notes="https://github.com/quietvoid/dovi_tool/releases"),
     Tool("SEVENZIP_VERSION", "7-Zip", "ip7z/7zip", github=True, notes="https://www.7-zip.org/history.txt"),
     # BtbN keeps a single "latest" release whose asset names carry the newest release branch (n9.0).
-    Tool("FFMPEG_VERSION", "FFmpeg (ffprobe)", "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest",
+    Tool("FFMPEG_VERSION", "FFmpeg (ffprobe)", "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/tags/latest",
          r"ffmpeg-n(\d+\.\d+)-latest-linux64-gpl-\d", notes="https://ffmpeg.org/download.html#releases"),
 ]
 

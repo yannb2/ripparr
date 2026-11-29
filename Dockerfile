@@ -5,8 +5,8 @@ ARG DGDEMUX_VERSION=1.0.0.85
 ARG MKVTOOLNIX_VERSION=103.0
 ARG MEDIAINFO_VERSION=26.10
 ARG DOVI_TOOL_VERSION=2.3.4
-ARG FFMPEG_VERSION=9.0
-ARG SEVENZIP_VERSION=26.05
+ARG FFMPEG_VERSION=9.1
+ARG SEVENZIP_VERSION=26.06
 
 # MakeMKV built from its own source (versions older than the newest move to /download/old/) on the same Ubuntu as the final image, command line only (no Qt).
 # makemkv-bin holds the closed part (makemkvcon); building it means accepting its EULA,
@@ -75,7 +75,7 @@ ARG FFMPEG_VERSION
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates xz-utils \
     && rm -rf /var/lib/apt/lists/*
 RUN set -eux; \
-    curl -fsSL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n${FFMPEG_VERSION}-latest-linux64-gpl-${FFMPEG_VERSION}.tar.xz" -o /tmp/ffmpeg.tar.xz; \
+    curl -fsSL "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-n${FFMPEG_VERSION}-latest-linux64-gpl-${FFMPEG_VERSION}.tar.xz" -o /tmp/ffmpeg.tar.xz; \
     mkdir -p /out; \
     tar -xJf /tmp/ffmpeg.tar.xz -C /out --strip-components=2 --wildcards '*/bin/ffprobe' '*/bin/ffmpeg'; \
     /out/ffprobe -version; /out/ffmpeg -version
