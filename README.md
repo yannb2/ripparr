@@ -149,6 +149,8 @@ its kind. The job page shows the same flags as icons, and folds its Checks card 
    Radarr and Sonarr keep the bracket on rename through rename-only custom formats (homelab
    `create_rename_cfs.py`). The disc's own title (BDMV/META) is written as `DISC_TITLE`.
    `HDR_FORMAT` is spelled HDR10+ and `DV_PROFILE` "7 FEL" / "7 MEL", as tag_release.py writes them on import.
+   dovi_tool reads the profile and layer from the merged video even when the video track has a name typed
+   on the job (before 0.4.54 a typed name left `DV_PROFILE` at MediaInfo's bare "7").
 8. **Verify**: tracks (count and order), languages, duration and chapters against the plan (track names, flags and the MKV title only warn); HDR format; for Dolby Vision, the RPU
    frame count against the video.
 9. **Finish**: moves the file to `done/Title (Year)/`.
