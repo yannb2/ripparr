@@ -83,6 +83,9 @@ public class RipparrOptions
     /// <summary>Copying finished extras into the library's film and series folders. The Settings page can change them.</summary>
     public ExtrasOptions Extras { get; set; } = new();
 
+    /// <summary>Looking discs up on TheDiscDB (thediscdb.com) to name their extras. The Settings page can change it.</summary>
+    public DiscDbOptions DiscDb { get; set; } = new();
+
     public static readonly SourceRoot[] DefaultSources =
     [
         new() { Name = "Scratch", Path = "/downloads" },
@@ -275,4 +278,25 @@ public class ExtrasOptions
 
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<Arrkit.Library.LibraryRoot> Roots => [new(MoviesFolder, false), new(TvFolder, true)];
+}
+
+/// <summary>
+/// TheDiscDB (thediscdb.com): a free, community-made list of what each title on a disc is (the film,
+/// episodes, each extra with its kind and name), found by the disc's hash. Only the hash is sent.
+/// </summary>
+public class DiscDbOptions
+{
+    public const string DefaultSite = "https://thediscdb.com";
+
+    /// <summary>Look each disc up when its page opens. Off: the page works as before, nothing is sent.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>The site; its GraphQL API is at /graphql.</summary>
+    public string Url { get; set; } = DefaultSite;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Site => string.IsNullOrWhiteSpace(Url) ? DefaultSite : Url.Trim().TrimEnd('/');
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string GraphQl => Site + "/graphql";
 }

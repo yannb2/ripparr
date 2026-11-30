@@ -14,6 +14,12 @@ public sealed class PlaylistInfo
     /// </summary>
     public string? FromClip { get; init; }
 
+    /// <summary>
+    /// A clip TheDiscDB names (MakeMKV lists it on its own, "00014.m2ts"): its playlist was made for
+    /// that, not because the disc hides a film in it.
+    /// </summary>
+    public bool ClipNamedByDiscDb { get; init; }
+
     /// <summary>The .mpls Ripparr made for <see cref="FromClip"/>; the job writes it into its work folder.</summary>
     public byte[]? MadePlaylist { get; init; }
 
@@ -105,7 +111,7 @@ public sealed class PlaylistInfo
     /// <summary>A copy for one job, with its playlist corrected (the shared analysis stays as read).</summary>
     public PlaylistInfo WithMpls(Mpls mpls) => new()
     {
-        Name = Name, Mpls = mpls, FromClip = FromClip, MadePlaylist = MadePlaylist, Dvd = Dvd, PartOf = PartOf, FirstChapter = FirstChapter,
+        Name = Name, Mpls = mpls, FromClip = FromClip, ClipNamedByDiscDb = ClipNamedByDiscDb, MadePlaylist = MadePlaylist, Dvd = Dvd, PartOf = PartOf, FirstChapter = FirstChapter,
         LastChapter = LastChapter, Size = Size, MainFeature = MainFeature, DuplicateOf = DuplicateOf,
         PossibleCut = PossibleCut, Short = Short, PlayAll = PlayAll, TooLittleData = TooLittleData, LengthLooksFaked = LengthLooksFaked,
         Lookalike = Lookalike, UniqueClips = UniqueClips, JoinScore = JoinScore, MainReason = MainReason, Piece = Piece, Reel = Reel
@@ -170,6 +176,15 @@ public sealed class DiscAnalysis
 
     /// <summary>What MakeMKV calls the main feature (it plays the disc's menus, BD-J included), once asked.</summary>
     public string? MakeMkvPick { get; set; }
+
+    /// <summary>
+    /// What TheDiscDB (thediscdb.com) knows about this disc, with its titles placed on the playlists;
+    /// null when the lookup is off or the disc was read before it.
+    /// </summary>
+    public TheDiscDb.DiscDbResult? DiscDb { get; set; }
+
+    /// <summary>The playlist TheDiscDB calls the main feature: it beats length and clip joins (MakeMKV, once asked, beats it).</summary>
+    public string? DiscDbPick { get; set; }
 
     /// <summary>What happened when MakeMKV was asked (no answer, an error...).</summary>
     public string? MakeMkvNote { get; set; }
@@ -421,11 +436,17 @@ public sealed class DiscAnalysis
             makeMkv = Find(original);
         }
 
-        var join = Find(JoinPick ?? "");
-        var pick = makeMkv ?? (join != null && pool.Contains(join) ? join : null);
-        if (makeMkv != null)
+        var discDb = Find(DiscDbPick ?? "");
+        if (discDb?.DuplicateOf is { } discDbOriginal)
         {
-            makeMkv.Short = false;
+            discDb = Find(discDbOriginal);
+        }
+
+        var join = Find(JoinPick ?? "");
+        var pick = makeMkv ?? discDb ?? (join != null && pool.Contains(join) ? join : null);
+        if (pick != null && (pick == makeMkv || pick == discDb))
+        {
+            pick.Short = false;
         }
 
         if (pick != null && pick != main)
@@ -444,6 +465,10 @@ public sealed class DiscAnalysis
         if (main == makeMkv)
         {
             main.MainReason = "MakeMKV calls it the main feature.";
+        }
+        else if (main == discDb)
+        {
+            main.MainReason = "TheDiscDB lists it as the main feature.";
         }
         else if (main.Name == JoinPick)
         {

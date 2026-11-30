@@ -7,6 +7,7 @@
 @inject JobStore Store
 @inject JobRunner Runner
 @inject RadarrClient Radarr
+@inject Ripparr.Disc.TheDiscDb.DiscDbClient DiscDb
 @inject NavigationManager Navigation
 @inject Microsoft.Extensions.Options.IOptions<RipparrOptions> Options
 @implements IDisposable
@@ -85,12 +86,17 @@
     <div class="alert alert-danger">@_analysis.Error</div>
 }
 
+@if (_analysis.DiscDb is { Status: not Ripparr.Disc.TheDiscDb.DiscDbStatus.Off } discDb)
+{
+    <DiscDbBanner Result="discDb" Analysis="_analysis" LookAgain="LookUpAgain"/>
+}
+
 @foreach (var note in _analysis.Notes)
 {
     <div class="alert alert-secondary py-2 small">@note</div>
 }
 
-@if (_analysis.Playlists.Where(p => p.FromClip != null).ToList() is { Count: > 0 } madeFromClips)
+@if (_analysis.Playlists.Where(p => p.FromClip != null && !p.ClipNamedByDiscDb).ToList() is { Count: > 0 } madeFromClips)
 {
     <div class="alert alert-info py-2 small">
         No playlist on this disc plays @string.Join(", ", madeFromClips.Select(p => $"{p.FromClip}.m2ts ({Format.Size(p.Size)})")):
@@ -165,7 +171,11 @@
         <button class="btn @(_tv ? "btn-outline-secondary" : "btn-secondary")" @onclick="() => _tv = false"><i class="bi bi-film"></i> A film</button>
         <button class="btn @(_tv ? "btn-secondary" : "btn-outline-secondary")" @onclick="() => _tv = true"><i class="bi bi-tv"></i> TV episodes</button>
     </div>
-    @if (_tvGuess)
+    @if (_analysis.DiscDb?.Disc is { } listed)
+    {
+        <span class="small text-body-secondary">TheDiscDB lists it under a @(listed.IsSeries ? "series" : "film").</span>
+    }
+    else if (_tvGuess)
     {
         <span class="small text-body-secondary">@_episodeCount playlists of about the same length: looks like a TV disc.</span>
     }
@@ -173,7 +183,9 @@
 
 @if (_tv)
 {
-    <EpisodesPicker Source="_source" Analysis="_analysis" Profiles="_profiles" InitialSearch="@ReleaseName.Guess(_source.Name).Title" CanListen="CanListen" State="_draft!.Episodes"/>
+    <EpisodesPicker Source="_source" Analysis="_analysis" Profiles="_profiles" CanListen="CanListen" State="_draft!.Episodes"
+                    InitialSearch="@(_analysis.DiscDb?.Disc is { IsSeries: true } series ? series.Title : ReleaseName.Guess(_source.Name).Title)"
+                    DiscDbTvdb="@(_analysis.DiscDb?.Disc is { IsSeries: true } s ? s.Tvdb : null)"/>
 }
 
 <div class="card mb-3">
@@ -225,11 +237,19 @@
                         {
                             <span class="badge text-bg-success" title="@(playlist.MainReason ?? "The longest playlist, then the one with most chapters.")">Main feature</span>
                         }
+                        @if (_analysis.DiscDb?.For(playlist.Name) is { } named)
+                        {
+                            <span class="badge sv-discdb" title="@($"TheDiscDB: {named.KindLabel} \"{named.ItemTitle}\"")"><i class="bi bi-database-check"></i> @(named.IsMainMovie ? "TheDiscDB" : named.KindLabel)</span>
+                        }
                         @if (playlist.TooLittleData)
                         {
                             <span class="badge text-bg-danger" title="@($"{playlist.BitsPerSecond / 1_000_000:0.0} Mbit/s: a film runs at 10 or more. It loops tiny clips.")">Too little data</span>
                         }
-                        @if (playlist.FromClip != null)
+                        @if (playlist.ClipNamedByDiscDb)
+                        {
+                            <span class="badge text-bg-light border" title="@($"MakeMKV lists {playlist.FromClip}.m2ts on its own and TheDiscDB names it: Ripparr made a playlist for it from {playlist.FromClip}.clpi (all its streams, no chapters).")">Clip</span>
+                        }
+                        else if (playlist.FromClip != null)
                         {
                             <span class="badge text-bg-info" title="@($"No playlist on the disc plays {playlist.FromClip}.m2ts (the disc's menu builds it at play time). Ripparr made one from {playlist.FromClip}.clpi: all its streams, no chapters.")">No playlist</span>
                         }
@@ -744,7 +764,17 @@
             : null;
         _tvGuess = EpisodeFinder.LooksLikeTv(_analysis);
         _episodeCount = EpisodeFinder.Find(_analysis).Count;
+        // TheDiscDB says film or series better than the playlists' lengths do.
+        if (_analysis.DiscDb?.Disc is { } listed)
+        {
+            _tvGuess = listed.IsSeries;
+        }
+
         _tv = _draft?.Tv ?? _tvGuess;
+        if (_draft is { Saved: false } && !_tv && _analysis.DiscDb?.Disc is { IsSeries: false } film)
+        {
+            await FillFromDiscDb(film);
+        }
         if (_draft?.Playlist is { } name && _analysis.Playlists.FirstOrDefault(p => p.Name == name) is { } kept)
         {
             Select(kept);
@@ -752,6 +782,45 @@
         else if (_analysis.MainFeature is { } main)
         {
             Select(main);
+        }
+    }
+
+    /// <summary>"Look up again": TheDiscDB is asked anew (its kept answer forgotten) and the disc read again.</summary>
+    private async Task LookUpAgain()
+    {
+        if (_analysis?.DiscDb?.Hash is { } hash)
+        {
+            DiscDb.Forget(hash);
+        }
+
+        await Load(true);
+    }
+
+    /// <summary>
+    /// A first visit to a disc TheDiscDB lists under a film: its title, year and IDs in the form, and
+    /// the film picked from Radarr by its TMDb ID when Radarr knows it (for the original language).
+    /// </summary>
+    private async Task FillFromDiscDb(Ripparr.Disc.TheDiscDb.DiscDbDisc film)
+    {
+        _title = film.Title;
+        _year = film.Year ?? _year;
+        _tmdb = film.Tmdb ?? _tmdb;
+        _imdb = film.Imdb ?? _imdb;
+        _search = film.Year is { } y ? $"{film.Title} {y}" : film.Title;
+        if (film.Tmdb is not { } tmdb || !Radarr.Configured)
+        {
+            return;
+        }
+
+        var (matches, _) = await Radarr.SearchAsync($"tmdb:{tmdb}", CancellationToken.None);
+        if (matches.FirstOrDefault(m => m.TmdbId == tmdb) is { } match)
+        {
+            Pick(match);
+            if (match.LibraryPath == null)
+            {
+                // Not in Radarr yet: leave the match up for its Add to Radarr button.
+                _matches = [match];
+            }
         }
     }
 

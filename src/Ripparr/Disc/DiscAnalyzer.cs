@@ -2,13 +2,14 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
+using Ripparr.Disc.TheDiscDb;
 using Ripparr.Media;
 using Ripparr.Options;
 
 namespace Ripparr.Disc;
 
 /// <summary>Reads a source's playlists, clip sizes and encryption. Results are kept in memory per path and date.</summary>
-public sealed partial class DiscAnalyzer(IOptions<RipparrOptions> options, ILogger<DiscAnalyzer> logger)
+public sealed partial class DiscAnalyzer(IOptions<RipparrOptions> options, DiscDbClient discDb, ILogger<DiscAnalyzer> logger)
 {
     private readonly RipparrOptions _options = options.Value;
     private readonly ConcurrentDictionary<string, (DateTime Modified, DiscAnalysis Analysis)> _cache = new();
@@ -53,14 +54,17 @@ public sealed partial class DiscAnalyzer(IOptions<RipparrOptions> options, ILogg
             }
             else if (source.Dvd)
             {
-                ReadDvd(analysis, SourceFinder.DirIn(source.Path, "VIDEO_TS")!);
+                var videoTs = SourceFinder.DirIn(source.Path, "VIDEO_TS")!;
+                ReadDvd(analysis, videoTs);
+                await LookUpAsync(analysis, DiscHash.Dvd(new DirectoryInfo(videoTs).EnumerateFiles().Select(f => (f.Name, f.Length))), cancellationToken);
             }
             else
             {
-                ReadFolder(analysis);
+                await ReadFolderAsync(analysis, cancellationToken);
             }
 
             analysis.Classify(Minimum);
+            PlaceDiscDb(analysis);
             if (source.Kind == SourceKind.Folder && analysis.MainFeature is { } main && main.Mpls.Clips.Count > 0)
             {
                 var clip = ClipPath(source.Path, main.Mpls.Clips[0]);
@@ -103,7 +107,50 @@ public sealed partial class DiscAnalyzer(IOptions<RipparrOptions> options, ILogg
         return playlists == null ? null : SourceFinder.FileIn(playlists, playlist + ".mpls");
     }
 
-    private void ReadFolder(DiscAnalysis analysis)
+    /// <summary>
+    /// Asks TheDiscDB about the disc by its hash (kept in /config, so asked once) and keeps the answer
+    /// on the analysis. The clips it names that no playlist plays alone come back, to get a playlist.
+    /// </summary>
+    private async Task<HashSet<string>> LookUpAsync(DiscAnalysis analysis, string? hash, CancellationToken cancellationToken)
+    {
+        var settings = discDb.Options;
+        if (!settings.Enabled)
+        {
+            analysis.DiscDb = new DiscDbResult { Status = DiscDbStatus.Off, Hash = hash, Site = settings.Site };
+            return [];
+        }
+
+        if (hash == null)
+        {
+            analysis.DiscDb = new DiscDbResult { Status = DiscDbStatus.NoHash, Site = settings.Site };
+            return [];
+        }
+
+        var lookup = await discDb.LookupAsync(hash, cancellationToken);
+        analysis.DiscDb = new DiscDbResult
+        {
+            Status = lookup.Status, Hash = hash, Disc = lookup.Disc, Error = lookup.Error, FromCache = lookup.FromCache, Site = settings.Site
+        };
+        return DiscDbMatcher.WantedClips(lookup.Disc);
+    }
+
+    /// <summary>TheDiscDB's titles on the playlists; its main feature beats Ripparr's guess by length.</summary>
+    private void PlaceDiscDb(DiscAnalysis analysis)
+    {
+        if (analysis.DiscDb is not { Disc: not null } result)
+        {
+            return;
+        }
+
+        DiscDbMatcher.Place(analysis, result);
+        if (result.MainPlaylist is { } main && analysis.MainFeature?.Name != main)
+        {
+            analysis.DiscDbPick = main;
+            analysis.Classify(Minimum);
+        }
+    }
+
+    private async Task ReadFolderAsync(DiscAnalysis analysis, CancellationToken cancellationToken)
     {
         var folder = analysis.Source.Path;
         var bdmv = SourceFinder.DirIn(folder, "BDMV") ?? throw new InvalidDataException("No BDMV folder.");
@@ -122,7 +169,8 @@ public sealed partial class DiscAnalyzer(IOptions<RipparrOptions> options, ILogg
             }
         }
 
-        AddClipPlaylists(analysis, SourceFinder.DirIn(bdmv, "CLIPINF"));
+        var wanted = await LookUpAsync(analysis, DiscHash.BluRay(analysis.ClipSizes), cancellationToken);
+        AddClipPlaylists(analysis, SourceFinder.DirIn(bdmv, "CLIPINF"), wanted);
         analysis.DiscTitle = ReadDiscTitle(bdmv);
     }
 
@@ -134,7 +182,8 @@ public sealed partial class DiscAnalyzer(IOptions<RipparrOptions> options, ILogg
     /// Fabelmans UHD: 4 short playlists, the film one 82 GB clip none of them plays). Each big clip
     /// no playlist plays gets a playlist made from its CLIPINF file, listed as "Clip 00294".
     /// </summary>
-    internal static void AddClipPlaylists(DiscAnalysis analysis, string? clipInfo)
+    /// <param name="wanted">Clips TheDiscDB names (an extra MakeMKV lists as "00014.m2ts"): they get a playlist whatever their size, unless a playlist plays just them.</param>
+    internal static void AddClipPlaylists(DiscAnalysis analysis, string? clipInfo, IReadOnlySet<string>? wanted = null)
     {
         if (clipInfo == null)
         {
@@ -144,9 +193,14 @@ public sealed partial class DiscAnalyzer(IOptions<RipparrOptions> options, ILogg
         var played = analysis.Playlists
             .SelectMany(p => p.Mpls.Clips.Concat(p.Mpls.SubPaths.SelectMany(s => s.Clips)))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var playedAlone = analysis.Playlists.Where(p => p.Mpls.Clips.Count == 1)
+            .Select(p => p.Mpls.Clips[0])
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var (clip, size) in analysis.ClipSizes.OrderBy(c => c.Key, StringComparer.Ordinal))
         {
-            if (size < ClipPlaylistMinimumBytes || played.Contains(clip) || SourceFinder.FileIn(clipInfo, clip + ".clpi") is not { } file)
+            var big = size >= ClipPlaylistMinimumBytes && !played.Contains(clip);
+            var named = wanted?.Contains(clip) == true && !playedAlone.Contains(clip);
+            if (!(big || named) || SourceFinder.FileIn(clipInfo, clip + ".clpi") is not { } file)
             {
                 continue;
             }
@@ -156,7 +210,7 @@ public sealed partial class DiscAnalyzer(IOptions<RipparrOptions> options, ILogg
                 var bytes = Clpi.Read(file).ToPlaylist(clip).Build();
                 analysis.Playlists.Add(new PlaylistInfo
                 {
-                    Name = PlaylistInfo.ClipPrefix + clip, Mpls = Mpls.Parse(bytes), FromClip = clip, MadePlaylist = bytes
+                    Name = PlaylistInfo.ClipPrefix + clip, Mpls = Mpls.Parse(bytes), FromClip = clip, MadePlaylist = bytes, ClipNamedByDiscDb = wanted?.Contains(clip) == true
                 });
             }
             catch (InvalidDataException e)
@@ -193,6 +247,9 @@ public sealed partial class DiscAnalyzer(IOptions<RipparrOptions> options, ILogg
         if (dvd)
         {
             await ReadDvdIsoAsync(analysis, reader, cancellationToken);
+            var videoTsFiles = entries.Where(e => !e.Folder && e.Path.Split('/') is [var folder, _] && folder.Equals("VIDEO_TS", StringComparison.OrdinalIgnoreCase))
+                .Select(e => (Path.GetFileName(e.Path), e.Size));
+            await LookUpAsync(analysis, DiscHash.Dvd(videoTsFiles), cancellationToken);
             return;
         }
 
@@ -209,6 +266,7 @@ public sealed partial class DiscAnalyzer(IOptions<RipparrOptions> options, ILogg
             }
         }
 
+        var wanted = await LookUpAsync(analysis, DiscHash.BluRay(analysis.ClipSizes), cancellationToken);
         var temp = Path.Combine(Path.GetTempPath(), $"ripparr-{Guid.NewGuid():N}");
         try
         {
@@ -222,7 +280,7 @@ public sealed partial class DiscAnalyzer(IOptions<RipparrOptions> options, ILogg
 
             var bdmv = SourceFinder.DirIn(temp, "BDMV");
             ReadPlaylists(analysis, bdmv == null ? null : SourceFinder.DirIn(bdmv, "PLAYLIST"));
-            AddClipPlaylists(analysis, bdmv == null ? null : SourceFinder.DirIn(bdmv, "CLIPINF"));
+            AddClipPlaylists(analysis, bdmv == null ? null : SourceFinder.DirIn(bdmv, "CLIPINF"), wanted);
             analysis.DiscTitle = bdmv == null ? null : ReadDiscTitle(bdmv);
         }
         finally

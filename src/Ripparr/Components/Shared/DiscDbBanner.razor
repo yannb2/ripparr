@@ -1,0 +1,124 @@
+@* What TheDiscDB (thediscdb.com) knows about the disc: found (the film or series, release, what it names), not found, or why it could not be asked. *@
+@using Ripparr.Disc.TheDiscDb
+
+@switch (Result.Status)
+{
+    case DiscDbStatus.Found when Result.Disc is { } disc:
+        <div class="alert alert-info py-2 small mb-3" data-testid="thediscdb">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <i class="bi bi-database-check"></i>
+                <span>
+                    TheDiscDB knows this disc: <span class="fw-semibold">@disc.TitleAndYear</span>
+                    @if (disc.ReleaseTitle.Length > 0)
+                    {
+                        <span> · @disc.ReleaseTitle</span>
+                    }
+                    <span> · disc @disc.DiscIndex@(disc.DiscName.Length > 0 && disc.DiscName != disc.DiscIndex.ToString() ? $" ({disc.DiscName})" : "")</span>
+                </span>
+                <a class="ms-auto text-nowrap" href="@disc.PageUrl(Result.Site)" target="_blank" rel="noopener noreferrer">
+                    <i class="bi bi-box-arrow-up-right"></i> Open on TheDiscDB
+                </a>
+            </div>
+            <div class="mt-1">
+                @Summary(disc)
+                @if (Result.FromCache)
+                {
+                    <span class="text-body-secondary"> Kept from an earlier lookup.</span>
+                }
+                <button class="btn btn-sm btn-link p-0 align-baseline ms-1" @onclick="LookAgain" title="Asks TheDiscDB again (names are added and fixed over time)">Look up again</button>
+            </div>
+            @if (disc.AlsoOn.Count > 0)
+            {
+                <div class="mt-1">Also listed under: @string.Join(", ", disc.AlsoOn).</div>
+            }
+            @if (Result.Unplaced.Count > 0)
+            {
+                <button class="btn btn-sm btn-link p-0 mt-1" @onclick="() => _showUnplaced = !_showUnplaced">
+                    <i class="bi @(_showUnplaced ? "bi-chevron-down" : "bi-chevron-right")"></i>
+                    @Result.Unplaced.Count named title@(Result.Unplaced.Count == 1 ? "" : "s") match no playlist here
+                </button>
+                @if (_showUnplaced)
+                {
+                    <ul class="mb-0 mt-1">
+                        @foreach (var (title, why) in Result.Unplaced)
+                        {
+                            <li>@title.KindLabel "@title.ItemTitle" (@title.SourceFile, @Format.Duration(title.Duration)): @why.</li>
+                        }
+                    </ul>
+                }
+            }
+        </div>
+        break;
+    case DiscDbStatus.NotFound:
+        <div class="small text-body-secondary mb-3" data-testid="thediscdb">
+            <i class="bi bi-database"></i>
+            TheDiscDB does not know this disc yet (disc hash <code>@Result.Hash</code>): name the extras by hand, or
+            <a href="@($"{Result.Site}/contribute")" target="_blank" rel="noopener noreferrer">add the disc to TheDiscDB</a>.
+            <button class="btn btn-sm btn-link p-0 align-baseline ms-1" @onclick="LookAgain">Look up again</button>
+        </div>
+        break;
+    case DiscDbStatus.Failed:
+        <div class="small text-warning-emphasis mb-3" data-testid="thediscdb">
+            <i class="bi bi-exclamation-triangle"></i>
+            Could not ask TheDiscDB: @Result.Error The page works without it.
+            <button class="btn btn-sm btn-link p-0 align-baseline ms-1" @onclick="LookAgain">Try again</button>
+        </div>
+        break;
+    case DiscDbStatus.NoHash:
+        <div class="small text-body-secondary mb-3" data-testid="thediscdb">
+            <i class="bi bi-database"></i> No stream files to work out TheDiscDB's disc hash from: not looked up.
+        </div>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public DiscDbResult Result { get; set; } = null!;
+
+    /// <summary>The disc as read: a "play all" TheDiscDB names is not counted (its parts are).</summary>
+    [Parameter, EditorRequired] public Ripparr.Disc.DiscAnalysis Analysis { get; set; } = null!;
+
+    /// <summary>"Look up again": forgets the kept answer and reads the disc again.</summary>
+    [Parameter] public EventCallback LookAgain { get; set; }
+
+    private bool _showUnplaced;
+
+    private string Summary(DiscDbDisc disc)
+    {
+        var parts = new List<string>();
+        if (Result.MainPlaylist is { } main)
+        {
+            parts.Add($"the main feature ({PlaylistLabel(main)})");
+        }
+
+        var episodes = Result.Placed.Count(p => p.Value.IsEpisode);
+        if (episodes > 0)
+        {
+            parts.Add($"{episodes} episode{(episodes == 1 ? "" : "s")}");
+        }
+
+        var offered = Result.Extras.Where(p => Analysis.Find(p.Key) is { PlayAll: false, DuplicateOf: null }).ToList();
+        var extras = offered.Count(p => DiscDbMatcher.TickAsExtra(p.Value));
+        if (extras > 0)
+        {
+            parts.Add($"{extras} extra{(extras == 1 ? "" : "s")} (named and ticked on the Extras card)");
+        }
+
+        var other = offered.Count(p => !DiscDbMatcher.TickAsExtra(p.Value));
+        if (other > 0)
+        {
+            parts.Add($"{other} menu{(other == 1 ? "" : "s")}, logo{(other == 1 ? "" : "s")} or warning{(other == 1 ? "" : "s")} (named, not ticked)");
+        }
+
+        var unnamed = disc.Titles.Count(t => !t.Identified);
+        var text = parts.Count == 0
+            ? "It names none of the titles Ripparr lists."
+            : "It names " + Join(parts) + ".";
+        return unnamed > 0 ? $"{text} It lists {unnamed} more title{(unnamed == 1 ? "" : "s")} with no name (menus, logos, repeats)." : text;
+    }
+
+    private static string PlaylistLabel(string name) => name.StartsWith(Ripparr.Disc.PlaylistInfo.ClipPrefix, StringComparison.Ordinal)
+        ? "clip " + name[Ripparr.Disc.PlaylistInfo.ClipPrefix.Length..]
+        : name.StartsWith(Ripparr.Disc.DvdDisc.TitlePrefix, StringComparison.Ordinal) ? "title " + name[Ripparr.Disc.DvdDisc.TitlePrefix.Length..].TrimStart('0') : name;
+
+    private static string Join(List<string> parts) => parts.Count == 1 ? parts[0] : string.Join(", ", parts[..^1]) + " and " + parts[^1];
+}

@@ -225,6 +225,37 @@ names that both Jellyfin and Radarr leave alone: `featurettes`, `behind the scen
 `interviews`, `scenes`, `shorts`, `trailers`, `other` and `extras` (`clips` is left out: Radarr and Sonarr would
 take a clip for the film).
 
+### Extras named by TheDiscDB
+
+[TheDiscDB](https://thediscdb.com) is a free, community-made list of what each title on a disc is: the film,
+episodes, and each extra with its kind and name. When a disc's page opens, Ripparr works out the disc's
+**TheDiscDB hash** (MD5 over the sizes of `BDMV/STREAM/*.m2ts`, or of every file in `VIDEO_TS`, in name order:
+only a folder listing or the ISO's table of contents is read) and asks TheDiscDB's GraphQL API
+(`https://thediscdb.com/graphql`, public, no key). Only the hash is sent.
+
+- **Found**: a banner names the film or series, the release and the disc, with a link to its page there. Each
+  playlist TheDiscDB names gets a badge (Extra, Deleted scene, Interview, Main feature...). On the Extras card
+  each named extra gets its type (TheDiscDB's kind: Trailer, Deleted scene, Interview, Short, Scene,
+  Featurette; its plain "Extra" goes by its name, else featurettes) and its name, and is ticked; menus, logos
+  and warnings (TheDiscDB's "Other") are named but not ticked. A name already typed is kept. Its main feature
+  is picked as the film (MakeMKV, once asked, still wins), and on a first visit the film's title, year, TMDb
+  and IMDb IDs are filled in (and the film picked from Radarr by its TMDb ID when Radarr has it). A disc listed
+  under a series opens in TV mode and picks the series in Sonarr by its TVDB ID.
+- **Clips**: MakeMKV lists a clip on its own ("00301.m2ts") when no playlist plays just that clip, and many
+  discs keep their extras that way (deleted scenes inside a "play all", a gag reel no playlist plays). For each
+  clip TheDiscDB names, Ripparr makes a playlist from its CLIPINF file ("Clip 00301"), as for a film no playlist
+  plays: all its streams, no chapters.
+- A title is put on a playlist only when the playlist plays the same clips (or, failing a clip list, runs
+  within 3 seconds of it); the banner lists the named titles that match nothing here.
+- **Not found**: a line says so with the hash and a link to add the disc on TheDiscDB. **Failed** (no network,
+  site down): a line says why and the page works as without it.
+
+Answers are kept in `/config/thediscdb/<hash>.json` (30 days for a found disc, 1 day for one TheDiscDB does not
+know), so a job's fresh read of the disc finds the same playlists without the network. **Look up again** forgets
+the kept answer. Settings > Integrations has an on/off switch, the site's address and a Test button
+(`Ripparr__DiscDb__Enabled=false` switches it off from the environment). TheDiscDB's data is MIT-licensed
+([TheDiscDb/data](https://github.com/TheDiscDb/data)).
+
 ### Into the library
 
 Radarr's and Sonarr's manual import leave the extras in the done folder. The **Extras** page (sidebar) lists the
@@ -377,7 +408,8 @@ own log is on its page.
 The sidebar's Settings page has four tabs:
 
 - **Profiles**: the profiles below (the old Profiles page; `/profiles` still opens it).
-- **Integrations**: Radarr and Sonarr, each with a Test button (`/api/v3/system/status`). What is saved here
+- **Integrations**: Radarr and Sonarr, each with a Test button (`/api/v3/system/status`), and TheDiscDB
+  (on/off, site, Test: see "Extras named by TheDiscDB"). What is saved here
   is kept in the database and wins over the `Ripparr__Radarr__…` / `Ripparr__Sonarr__…` environment variables,
   which only give the starting values; "Use environment variables" forgets the saved ones. No restart needed.
 - **Notifications**: when a job ends, a message to an [ntfy](https://ntfy.sh) topic (done and failed, each with

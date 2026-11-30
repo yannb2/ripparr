@@ -82,6 +82,9 @@ public sealed class ExtrasPickerState
     public bool Open { get; set; }
     public bool ShowAll { get; set; }
     public bool InSeason { get; set; }
+
+    /// <summary>The disc hash whose TheDiscDB names went onto the rows (once per answer, so your changes stay).</summary>
+    public string? DiscDbApplied { get; set; }
     public string ProfileId { get; set; } = "";
 }
 

@@ -1,0 +1,315 @@
+{
+ "data": {
+  "mediaItems": {
+   "nodes": [
+    {
+     "title": "Ant-Man",
+     "year": 2015,
+     "type": "Movie",
+     "slug": "ant-man-2015",
+     "externalids": {
+      "tmdb": "102899",
+      "imdb": "tt0478970",
+      "tvdb": null
+     },
+     "releases": [
+      {
+       "slug": "blu-ray",
+       "title": "blu-ray",
+       "discs": [
+        {
+         "index": 1,
+         "name": "Blu-ray",
+         "slug": "blu-ray",
+         "format": "Blu-ray",
+         "contentHash": "C67FCB308453B0A0652B4744E5378D41",
+         "titles": [
+          {
+           "index": 0,
+           "sourceFile": "00800.mpls",
+           "segmentMap": "300",
+           "duration": "1:57:06",
+           "size": 33769586688,
+           "description": "Ant-Man",
+           "item": {
+            "title": "Ant-Man",
+            "type": "MainMovie",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 1,
+           "sourceFile": "00210.mpls",
+           "segmentMap": "306",
+           "duration": "0:14:34",
+           "size": 2167019520,
+           "description": "Making of an Ant-Sized Heist: A How-To Guide",
+           "item": {
+            "title": "Making of an Ant-Sized Heist: A How-To Guide",
+            "type": "Extra",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 2,
+           "sourceFile": "00182.mpls",
+           "segmentMap": "313",
+           "duration": "0:00:20",
+           "size": 663552,
+           "description": "",
+           "item": null
+          },
+          {
+           "index": 3,
+           "sourceFile": "00181.mpls",
+           "segmentMap": "324",
+           "duration": "0:00:20",
+           "size": 626688,
+           "description": "",
+           "item": null
+          },
+          {
+           "index": 4,
+           "sourceFile": "00020.mpls",
+           "segmentMap": "29,30",
+           "duration": "0:02:46",
+           "size": 807671808,
+           "description": "",
+           "item": null
+          },
+          {
+           "index": 15,
+           "sourceFile": "00230.mpls",
+           "segmentMap": "312,325,326,327,328,329,330,331",
+           "duration": "0:08:39",
+           "size": 1281619968,
+           "description": "Deleted & Extended Scenes",
+           "item": {
+            "title": "Deleted & Extended Scenes",
+            "type": "DeletedScene",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 17,
+           "sourceFile": "00220.mpls",
+           "segmentMap": "308,309,310,311",
+           "duration": "0:09:12",
+           "size": 1330741248,
+           "description": "WHIH NewsFront",
+           "item": {
+            "title": "WHIH NewsFront",
+            "type": "Extra",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 39,
+           "sourceFile": "00301.m2ts",
+           "segmentMap": "301",
+           "duration": "0:03:25",
+           "size": 498997248,
+           "description": "Gag Reel",
+           "item": {
+            "title": "Gag Reel",
+            "type": "Extra",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 42,
+           "sourceFile": "00307.m2ts",
+           "segmentMap": "307",
+           "duration": "0:08:06",
+           "size": 1206048768,
+           "description": "Let's Go to the Macroverse",
+           "item": {
+            "title": "Let's Go to the Macroverse",
+            "type": "Extra",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 43,
+           "sourceFile": "00308.m2ts",
+           "segmentMap": "308",
+           "duration": "0:01:21",
+           "size": 188934144,
+           "description": "WHIH Promo",
+           "item": {
+            "title": "WHIH Promo",
+            "type": "Extra",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 44,
+           "sourceFile": "00309.m2ts",
+           "segmentMap": "309",
+           "duration": "0:01:49",
+           "size": 264148992,
+           "description": "Vista Corp Heist",
+           "item": {
+            "title": "Vista Corp Heist",
+            "type": "Extra",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 45,
+           "sourceFile": "00310.m2ts",
+           "segmentMap": "310",
+           "duration": "0:02:36",
+           "size": 379588608,
+           "description": "Damen Cross Interview",
+           "item": {
+            "title": "Damen Cross Interview",
+            "type": "Interview",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 46,
+           "sourceFile": "00311.m2ts",
+           "segmentMap": "311",
+           "duration": "0:03:25",
+           "size": 498069504,
+           "description": "Scott Lang Live",
+           "item": {
+            "title": "Scott Lang Live",
+            "type": "Extra",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 47,
+           "sourceFile": "00312.m2ts",
+           "segmentMap": "312",
+           "duration": "0:03:11",
+           "size": 473886720,
+           "description": "Fixing the Cable",
+           "item": {
+            "title": "Fixing the Cable",
+            "type": "DeletedScene",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 54,
+           "sourceFile": "00325.m2ts",
+           "segmentMap": "325",
+           "duration": "0:00:31",
+           "size": 76867584,
+           "description": "Hank Vaults the Suit",
+           "item": {
+            "title": "Hank Vaults the Suit",
+            "type": "DeletedScene",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 55,
+           "sourceFile": "00326.m2ts",
+           "segmentMap": "326",
+           "duration": "0:00:22",
+           "size": 57489408,
+           "description": "Paxton and Gale",
+           "item": {
+            "title": "Paxton and Gale",
+            "type": "DeletedScene",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 56,
+           "sourceFile": "00327.m2ts",
+           "segmentMap": "327",
+           "duration": "0:00:31",
+           "size": 79884288,
+           "description": "Qubit Defense Matrix",
+           "item": {
+            "title": "Qubit Defense Matrix",
+            "type": "DeletedScene",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 57,
+           "sourceFile": "00328.m2ts",
+           "segmentMap": "328",
+           "duration": "0:00:40",
+           "size": 95686656,
+           "description": "Scott and Cassie",
+           "item": {
+            "title": "Scott and Cassie",
+            "type": "DeletedScene",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 58,
+           "sourceFile": "00329.m2ts",
+           "segmentMap": "329",
+           "duration": "0:00:24",
+           "size": 60002304,
+           "description": "Wish Fulfillment",
+           "item": {
+            "title": "Wish Fulfillment",
+            "type": "DeletedScene",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 59,
+           "sourceFile": "00330.m2ts",
+           "segmentMap": "330",
+           "duration": "0:01:38",
+           "size": 244543488,
+           "description": "The Future of Pym Particles",
+           "item": {
+            "title": "The Future of Pym Particles",
+            "type": "DeletedScene",
+            "season": null,
+            "episode": null
+           }
+          },
+          {
+           "index": 60,
+           "sourceFile": "00331.m2ts",
+           "segmentMap": "331",
+           "duration": "0:01:19",
+           "size": 193259520,
+           "description": "The History of Ant-Man",
+           "item": {
+            "title": "The History of Ant-Man",
+            "type": "DeletedScene",
+            "season": null,
+            "episode": null
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
