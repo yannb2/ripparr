@@ -249,21 +249,30 @@ public sealed class JobPipeline(DiscAnalyzer analyzer)
             }
         }
 
-        // The video's name, now that the Dolby Vision profile and layer can be read from the merged stream.
-        if (video != null && string.IsNullOrWhiteSpace(video.Planned.Name) && (videoPath != null || video.File.Facts.DolbyVision))
+        // The Dolby Vision profile and layer, now that they can be read from the merged stream: DV_PROFILE
+        // ("7 FEL") always, and the video's name when the job did not give it one. A typed name used to
+        // skip the read, so DV_PROFILE fell back to MediaInfo's bare "7".
+        if (video != null && (videoPath != null || video.File.Facts.DolbyVision))
         {
             DoviTool.Executable = tools.DoviTool;
             var read = await DoviTool.ReadAsync(videoPath ?? video.File.Path, DoviTool.SampleFrames, TimeSpan.FromMinutes(2), context.CancellationToken);
             if (read.Details is { } dv)
             {
-                var name = MuxBuilder.TrackName(video.Planned, video.File.Facts, job.Profile, job.OriginalLanguage, dv.Profile ?? "7", dv.Layer);
-                outputs[outputs.IndexOf(video)] = video with { Name = name };
                 job.DolbyVisionProfile = $"{dv.Profile ?? "7"} {dv.Layer}".Trim();
-                context.Log($"Dolby Vision profile {dv.Profile} {dv.Layer}: the video track is \"{name}\".");
+                if (string.IsNullOrWhiteSpace(video.Planned.Name))
+                {
+                    var name = MuxBuilder.TrackName(video.Planned, video.File.Facts, job.Profile, job.OriginalLanguage, dv.Profile ?? "7", dv.Layer);
+                    outputs[outputs.IndexOf(video)] = video with { Name = name };
+                    context.Log($"Dolby Vision profile {dv.Profile} {dv.Layer}: the video track is \"{name}\".");
+                }
+                else
+                {
+                    context.Log($"Dolby Vision profile {dv.Profile} {dv.Layer}: DV_PROFILE \"{job.DolbyVisionProfile}\"; the video track keeps the name typed on the job.");
+                }
             }
             else
             {
-                context.Warn($"Could not read the Dolby Vision profile for the video's name: {read.Error}");
+                context.Warn($"Could not read the Dolby Vision profile and layer (DV_PROFILE and the video's name): {read.Error}");
             }
         }
 
